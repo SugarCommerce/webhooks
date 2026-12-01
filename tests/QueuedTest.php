@@ -79,6 +79,25 @@ final class QueuedTest extends TestCase {
 	}
 
 	/**
+	 * An address with a slash or a letter outside ASCII is stored escaped,
+	 * once in the body and again around it: it is still found.
+	 */
+	public function test_an_escaped_address_is_still_found(): void {
+		foreach ( array( 'a/b@example.com', 'zoë@example.com', 'ZOË@example.com' ) as $email ) {
+			$GLOBALS['as_actions'] = array();
+			$this->queue( $email );
+
+			$this->assertSame( 1, ( new Queued( 'shop_send_webhook', 'shop' ) )->rewrite( $email, $this->blank( $email ) ), $email );
+			$this->assertSame( '', json_decode( wh_queued()[0]['args'][2], true )['data']['email'], $email );
+		}
+	}
+
+	public function test_every_spelling_is_asked_for(): void {
+		$this->assertSame( array( 'a/b@x.test', 'a\\/b@x.test', 'a\\\\\\/b@x.test', 'A/B@X.TEST', 'A\\/B@X.TEST', 'A\\\\\\/B@X.TEST' ), Queued::spellings( 'a/b@x.test' ) );
+		$this->assertContains( 'zo\\u00eb@x.test', Queued::spellings( 'ZOË@x.test' ), 'An escaped capital, in lower case too.' );
+	}
+
+	/**
 	 * A delivery still to go is queued again, for the same moment, without them.
 	 */
 	public function test_a_pending_delivery_is_rewritten(): void {

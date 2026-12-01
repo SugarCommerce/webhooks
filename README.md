@@ -210,7 +210,10 @@ $webhooks->queued()->rewrite( $email, function ( array $event ) use ( $email ): 
 ```
 
 Pending ones are re-queued for the same moment with the new body; finished
-ones are deleted.
+ones are deleted. The stored deliveries are searched for every way the text
+can be written there -- as typed, and escaped once and twice, as JSON inside
+JSON stores an address with a `/` or a letter like `ë` -- in either case;
+the callback decides what really matches.
 
 ## Receiving
 

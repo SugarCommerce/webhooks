@@ -96,6 +96,29 @@ final class Queued {
 		}
 
 		$changed = 0;
+
+		// Action Scheduler keeps a delivery's arguments as JSON, and the
+		// body among them is JSON already: an address with a slash or a
+		// letter outside ASCII is stored escaped, once or twice, and the
+		// search is for text. It is asked for in every spelling; the
+		// change itself decides what really matches.
+		foreach ( self::spellings( $needle ) as $spelling ) {
+			$changed += $this->rewrite_matching( $spelling, $change );
+		}
+
+		return $changed;
+	}
+
+	/**
+	 * Change the deliveries whose stored arguments contain one spelling.
+	 *
+	 * @param string   $needle What to search the stored arguments for.
+	 * @param callable $change Given an event, returns it changed, or null.
+	 *
+	 * @return int How many were changed.
+	 */
+	private function rewrite_matching( string $needle, callable $change ): int {
+		$changed = 0;
 		$offset  = 0;
 
 		do {
@@ -131,6 +154,30 @@ final class Queued {
 		} while ( count( $actions ) === self::PAGE );
 
 		return $changed;
+	}
+
+	/**
+	 * Every way a piece of text can be written in the stored arguments: as
+	 * it is, escaped once as the body has it, and escaped again as the
+	 * arguments around the body have it. Upper and lower case of each,
+	 * because an escaped letter (`\u00c9`) is a different string from its
+	 * lower case (`\u00e9`) to a search that ignores case.
+	 *
+	 * @param string $text What was asked for.
+	 *
+	 * @return list<string>
+	 */
+	public static function spellings( string $text ): array {
+		$found = [];
+
+		foreach ( array_unique( [ $text, mb_strtolower( $text ), mb_strtoupper( $text ) ] ) as $form ) {
+			$once  = substr( (string) wp_json_encode( $form ), 1, -1 );
+			$twice = substr( (string) wp_json_encode( $once ), 1, -1 );
+
+			array_push( $found, $form, $once, $twice );
+		}
+
+		return array_values( array_unique( array_filter( $found, static fn( string $form ): bool => '' !== $form ) ) );
 	}
 
 	/**
