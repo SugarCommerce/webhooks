@@ -78,10 +78,14 @@ class WH_Test_Wpdb {
 	}
 
 	public function prepare( string $query, ...$args ) {
+		if ( 1 === count( $args ) && is_array( $args[0] ) ) {
+			$args = $args[0];
+		}
+
 		$index = 0;
 
 		return preg_replace_callback(
-			'/%(%|d|s)/',
+			'/%(%|d|s|i)/',
 			function ( array $match ) use ( &$args, &$index ) {
 				if ( '%' === $match[1] ) {
 					return '%';
@@ -89,7 +93,12 @@ class WH_Test_Wpdb {
 
 				$value = $args[ $index++ ] ?? null;
 
-				return 'd' === $match[1] ? (string) (int) $value : $this->pdo->quote( (string) $value );
+				return match ( $match[1] ) {
+					'd'     => (string) (int) $value,
+					// As core's quote_identifier(): backticks, and one inside doubled.
+					'i'     => '`' . str_replace( '`', '``', (string) $value ) . '`',
+					default => $this->pdo->quote( (string) $value ),
+				};
 			},
 			$query
 		);
