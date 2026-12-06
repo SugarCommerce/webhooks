@@ -140,6 +140,13 @@ final class DispatcherTest extends TestCase {
 		$this->assertSame( 'order.completed', $action['args'][1] );
 		$this->assertSame( 1, $action['args'][3] );
 		$this->assertEqualsWithDelta( time(), $action['timestamp'], 2 );
+
+		// Announced as it is queued, with the body it will carry.
+		$queued = $GLOBALS['wh_fired']['shop_webhook_queued'][0];
+
+		$this->assertSame( 'we_all', $queued[0]['id'] );
+		$this->assertSame( 'order.completed', $queued[1] );
+		$this->assertSame( $action['args'][2], $queued[2] );
 	}
 
 	/**
@@ -411,7 +418,31 @@ final class DispatcherTest extends TestCase {
 		$fired = $GLOBALS['wh_fired']['shop_webhook_failed'][0];
 
 		$this->assertSame( 'we_all', $fired[0]['id'] );
-		$this->assertSame( array( 'order.completed', 500, 2 ), array_slice( $fired, 1 ) );
+		// The type, the status, the attempt, no error (an answer came),
+		// another attempt queued, and the body.
+		$this->assertSame( array( 'order.completed', 500, 2, '', true, '{}' ), array_slice( $fired, 1 ) );
+
+		// The last attempt says no more are coming.
+		$GLOBALS['wh_answers'][] = wh_answer( 500 );
+
+		$this->webhooks()->send( 'we_all', 'order.completed', '{}', 5 );
+
+		$this->assertFalse( $GLOBALS['wh_fired']['shop_webhook_failed'][1][5] );
+	}
+
+	/**
+	 * A delivery accepted is announced, with the status it was answered.
+	 */
+	public function test_a_delivery_is_announced(): void {
+		$GLOBALS['wh_answers'][] = wh_answer( 202 );
+
+		$this->assertTrue( $this->webhooks()->send( 'we_all', 'order.completed', '{"id":"evt_1"}', 3 ) );
+
+		$fired = $GLOBALS['wh_fired']['shop_webhook_delivered'][0];
+
+		$this->assertSame( 'we_all', $fired[0]['id'] );
+		$this->assertSame( array( 'order.completed', 202, 3, '{"id":"evt_1"}' ), array_slice( $fired, 1 ) );
+		$this->assertArrayNotHasKey( 'shop_webhook_failed', $GLOBALS['wh_fired'] );
 	}
 
 	/**

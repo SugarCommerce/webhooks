@@ -81,7 +81,7 @@ Everything an add-on or a receiver can see is built from `prefix` and
 |---|---|---|
 | Queued action, args `[ endpoint id, type, body, attempt ]` | `{prefix}_send_webhook` in Action Scheduler group `{prefix}` | `prefix`, `group` |
 | Filters | `{prefix}_webhook_events`, `{prefix}_webhook_data`, `{prefix}_webhook_failure_limit`, `{prefix}_webhook_failure_period` | `prefix` |
-| Actions | `{prefix}_webhook_failed`, `{prefix}_webhook_switched_off` | `prefix` |
+| Actions | `{prefix}_webhook_queued`, `{prefix}_webhook_delivered`, `{prefix}_webhook_failed`, `{prefix}_webhook_switched_off` | `prefix` |
 | Option, the endpoints | `{prefix}_webhook_endpoints` | `endpoints` (a name, or `read`/`write`) |
 | Option, the record of failures | `{prefix}_webhook_health` | `health_option`, or `health` (`read`/`write`) |
 | Headers | `{header}-Signature`, `{header}-Event` | `header` (`Webhook`) |
@@ -129,6 +129,25 @@ Scheduler an event is sent once, there and then.
 
 `Backoff` also stands alone for a sweep that keeps its own count:
 `exhausted( $tries )`, `next_attempt_at( $tries, $now )`, `schedule()`.
+
+## A record of deliveries
+
+Three actions say what became of each delivery, for a log of your own:
+
+```php
+// Queued, before the first attempt: the body is the same on every attempt.
+add_action( 'myshop_webhook_queued', fn( array $endpoint, string $type, string $body ) => …, 10, 3 );
+
+// Accepted: the 2xx it was answered with.
+add_action( 'myshop_webhook_delivered', fn( array $endpoint, string $type, int $status, int $attempt, string $body ) => …, 10, 5 );
+
+// Not accepted: the status (0 for no answer), why nothing came back, and
+// whether another attempt was queued.
+add_action( 'myshop_webhook_failed', fn( array $endpoint, string $type, int $status, int $attempt, string $error, bool $again, string $body ) => …, 10, 7 );
+```
+
+The event's `id` in the body names it across endpoints and attempts. A test
+(`test()`) fires none of them.
 
 ## A dead endpoint is switched off
 

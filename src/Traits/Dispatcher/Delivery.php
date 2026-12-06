@@ -62,6 +62,19 @@ trait Delivery {
 		$body = $this->body( $type, $data );
 
 		foreach ( $endpoints as $endpoint ) {
+			/**
+			 * Fires as one delivery is queued: an event for one endpoint.
+			 *
+			 * Before it is queued, so a record of deliveries has the row
+			 * before the first attempt -- which, with no scheduler, is
+			 * made at once. Named `{prefix}_webhook_queued`.
+			 *
+			 * @param array<string, mixed> $endpoint The endpoint.
+			 * @param string               $type     The event type.
+			 * @param string               $body     The JSON body, the same on every attempt.
+			 */
+			do_action( $this->prefix . '_webhook_queued', $endpoint, $type, $body );
+
 			$this->queue( $endpoint['id'], $type, $body, 1, 0 );
 		}
 
@@ -92,19 +105,33 @@ trait Delivery {
 		$body   = (string) $body;
 		$result = $this->sender->send( $endpoint['url'], (string) $type, $body, $endpoint['secret'] );
 
+		$attempt = (int) $attempt;
+
 		if ( $result->sent ) {
 			$this->breaker->succeeded( $endpoint['id'] );
+
+			/**
+			 * Fires when an outgoing webhook was accepted.
+			 *
+			 * Named `{prefix}_webhook_delivered`.
+			 *
+			 * @param array<string, mixed> $endpoint The endpoint.
+			 * @param string               $type     The event type.
+			 * @param int                  $status   The HTTP status, a 2xx.
+			 * @param int                  $attempt  Which attempt this was.
+			 * @param string               $body     The JSON body sent.
+			 */
+			do_action( $this->prefix . '_webhook_delivered', $endpoint, (string) $type, $result->status, $attempt, $body );
 
 			return true;
 		}
 
-		$attempt = (int) $attempt;
-
 		// Counted towards switching it off first: an endpoint switched off
 		// by this failure is not one to queue another attempt for.
-		$off = $this->breaker->failed( $endpoint, $result->status, $result->error );
+		$off   = $this->breaker->failed( $endpoint, $result->status, $result->error );
+		$again = ! $off && $this->should_retry( $result->status, $attempt ) && Scheduler::available();
 
-		if ( ! $off && $this->should_retry( $result->status, $attempt ) && Scheduler::available() ) {
+		if ( $again ) {
 			$this->queue( (string) $endpoint_id, (string) $type, $body, $attempt + 1, $this->retry_delay( $attempt, $result->retry_after ) );
 		}
 
@@ -118,8 +145,13 @@ trait Delivery {
 		 * @param int                  $status   The HTTP status, or 0 when
 		 *                                       the request itself failed.
 		 * @param int                  $attempt  Which attempt this was.
+		 * @param string               $error    Why nothing came back, when
+		 *                                       nothing did.
+		 * @param bool                 $again    Whether another attempt was
+		 *                                       queued.
+		 * @param string               $body     The JSON body sent.
 		 */
-		do_action( $this->prefix . '_webhook_failed', $endpoint, (string) $type, $result->status, $attempt );
+		do_action( $this->prefix . '_webhook_failed', $endpoint, (string) $type, $result->status, $attempt, $result->error, $again, $body );
 
 		return false;
 	}
