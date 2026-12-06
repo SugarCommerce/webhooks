@@ -45,6 +45,13 @@
       "options": {
         "symlink": false
       }
+    },
+    {
+      "type": "path",
+      "url": "../support",
+      "options": {
+        "symlink": false
+      }
     }
   ],
   "require": {
