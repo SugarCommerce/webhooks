@@ -25,7 +25,8 @@ use SugarCommerce\Dates\Clock;
  * settings screen shows it off and the dispatcher stops queueing for it --
  * there is no second idea of "off" for anything to disagree with. Why and
  * when are kept in the health record beside it, for a notice, for Site
- * Health and for whoever listens to `{prefix}_webhook_switched_off`.
+ * Health and for whoever listens to `{prefix}_webhook_switched_off` (and
+ * `{prefix}_webhook_switched_on` when it is back).
  *
  * It comes back two ways. Somebody turns Active on again and saves; or
  * somebody sends it a test ({@see Dispatcher::test()}) and the test is
@@ -192,6 +193,7 @@ final class Breaker {
 
 		if ( $was_off ) {
 			$this->endpoints->set_active( $id, true );
+			$this->switched_on( $this->endpoints->find( $id, true ) ?? [ 'id' => $id ] );
 		}
 	}
 
@@ -261,10 +263,39 @@ final class Breaker {
 			$gone      = ! isset( $now[ $id ] );
 			$turned_on = ! $gone && empty( $row['active'] ) && ! empty( $now[ $id ]['active'] );
 
-			if ( $gone || $turned_on ) {
-				$this->health()->forget( $id );
+			if ( ! $gone && ! $turned_on ) {
+				continue;
+			}
+
+			$was_off = $turned_on && null !== $this->off( (string) $id );
+
+			$this->health()->forget( (string) $id );
+
+			if ( $was_off ) {
+				$this->switched_on( $now[ $id ] );
 			}
 		}
+	}
+
+	/**
+	 * Say that an endpoint switched off for failing is on again.
+	 *
+	 * @param array<string, mixed> $endpoint The endpoint.
+	 *
+	 * @return void
+	 */
+	private function switched_on( array $endpoint ): void {
+		/**
+		 * Fires when an outgoing webhook endpoint switched off for failing
+		 * is switched back on: a test it answered, or Active turned on
+		 * again and saved. Its failures are forgotten. Named
+		 * `{prefix}_webhook_switched_on`.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param array<string, mixed> $endpoint The endpoint, without its secret.
+		 */
+		do_action( $this->prefix . '_webhook_switched_on', array_diff_key( $endpoint, [ 'secret' => true ] ) );
 	}
 
 	/**

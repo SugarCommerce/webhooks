@@ -54,6 +54,7 @@ final class Sender {
 	 *                            added.
 	 * @param int     $timeout    Seconds a receiver has to answer.
 	 * @param int     $redirects  Redirects followed, each one checked.
+	 * @param string  $prefix     Hooks are named from it; none without.
 	 */
 	public function __construct(
 		private SafeUrl $safe = new SafeUrl(),
@@ -61,6 +62,7 @@ final class Sender {
 		private string $user_agent = '',
 		private int $timeout = 10,
 		private int $redirects = 0,
+		private string $prefix = '',
 	) {}
 
 	/**
@@ -71,18 +73,20 @@ final class Sender {
 	 * @param string          $url    The receiver.
 	 * @param string          $type   The event type, for `{header}-Event`.
 	 * @param string          $body   The JSON body, sent as it is.
-	 * @param string|string[] $secret The endpoint's signing secret, or
-	 *                                every one valid while it is rotated;
-	 *                                unsigned when empty.
+	 * @param string|string[] $secret   The endpoint's signing secret, or
+	 *                                  every one valid while it is rotated;
+	 *                                  unsigned when empty.
+	 * @param array           $endpoint The endpoint it is for, for
+	 *                                  `{prefix}_webhook_headers`.
 	 *
 	 * @return Attempt
 	 */
-	public function send( string $url, string $type, string $body, #[\SensitiveParameter] string|array $secret ): Attempt {
+	public function send( string $url, string $type, string $body, #[\SensitiveParameter] string|array $secret, array $endpoint = [] ): Attempt {
 		return Attempt::from_response(
 			$this->safe->post(
 				$url,
 				[
-					'headers' => $this->headers( $type, $body, $secret ),
+					'headers' => $this->headers( $type, $body, $secret, $endpoint ),
 					'body'    => $body,
 					'timeout' => max( 1, $this->timeout ),
 				],
@@ -94,23 +98,57 @@ final class Sender {
 	/**
 	 * The headers one delivery is sent with.
 	 *
+	 * `{prefix}_webhook_headers` is applied before the event and the
+	 * signature are set, and a header it adds under either name -- in any
+	 * case -- is dropped, so a filter adds headers and never replaces
+	 * what a receiver checks the delivery by.
+	 *
 	 * @since 1.0.0
 	 *
-	 * @param string          $type   The event type.
-	 * @param string          $body   The exact bytes being sent.
-	 * @param string|string[] $secret The endpoint's signing secret; unsigned
-	 *                                when empty.
+	 * @param string          $type     The event type.
+	 * @param string          $body     The exact bytes being sent.
+	 * @param string|string[] $secret   The endpoint's signing secret;
+	 *                                  unsigned when empty.
+	 * @param array           $endpoint The endpoint it is for.
 	 *
 	 * @return array<string, string>
 	 */
-	public function headers( string $type, string $body, #[\SensitiveParameter] string|array $secret ): array {
+	public function headers( string $type, string $body, #[\SensitiveParameter] string|array $secret, array $endpoint = [] ): array {
 		$agent = '' !== $this->user_agent ? $this->user_agent : 'WordPress/' . get_bloginfo( 'version' );
 
 		$headers = [
-			'Content-Type'           => 'application/json',
-			'User-Agent'             => $agent . '; ' . home_url( '/' ),
-			$this->header . '-Event' => $type,
+			'Content-Type' => 'application/json',
+			'User-Agent'   => $agent . '; ' . home_url( '/' ),
 		];
+
+		if ( '' !== $this->prefix ) {
+			/**
+			 * Filter the headers an outgoing webhook is sent with.
+			 *
+			 * To add one -- a key the receiver's gateway asks for, a
+			 * tenant id. Applied before `{header}-Event` and
+			 * `{header}-Signature` are set, and either name added here is
+			 * dropped: those are the delivery's own. Named
+			 * `{prefix}_webhook_headers`.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param array<string, string> $headers  `Content-Type`, `User-Agent`.
+			 * @param string                $type     The event type.
+			 * @param array<string, mixed>  $endpoint The endpoint, without its secret: `id`, `url`, `events`.
+			 */
+			$filtered = apply_filters( $this->prefix . '_webhook_headers', $headers, $type, array_diff_key( $endpoint, [ 'secret' => true ] ) );
+			$own      = [ strtolower( $this->header . '-Event' ), strtolower( $this->header . '-Signature' ) ];
+			$headers  = [];
+
+			foreach ( is_array( $filtered ) ? $filtered : [] as $name => $value ) {
+				if ( is_string( $name ) && '' !== $name && is_scalar( $value ) && ! in_array( strtolower( $name ), $own, true ) ) {
+					$headers[ $name ] = (string) $value;
+				}
+			}
+		}
+
+		$headers[ $this->header . '-Event' ] = $type;
 
 		try {
 			$headers[ $this->header . '-Signature' ] = Signature::sign( $body, $secret, Clock::time() );

@@ -149,6 +149,32 @@ final class BreakerTest extends TestCase {
 	}
 
 	/**
+	 * Saved back on: said for one switched off for failing, without its
+	 * secret; not for one its owner had switched off.
+	 */
+	public function test_saving_one_back_on_says_so(): void {
+		$breaker = new Breaker( Endpoints::option( 'shop_webhook_endpoints' ), 'shop', 'shop_webhook_health', 1, 0 );
+
+		$breaker->health()->failed( 'we_failed', 500, '', 1000 );
+
+		$breaker->saved(
+			array(
+				array( 'id' => 'we_failed', 'active' => 0 ),
+				array( 'id' => 'we_paused', 'active' => 0 ),
+			),
+			array(
+				array( 'id' => 'we_failed', 'url' => 'https://a.example/', 'secret' => 'whsec_x', 'active' => 1 ),
+				array( 'id' => 'we_paused', 'url' => 'https://b.example/', 'secret' => 'whsec_y', 'active' => 1 ),
+			)
+		);
+
+		$this->assertSame(
+			array( array( array( 'id' => 'we_failed', 'url' => 'https://a.example/', 'active' => 1 ) ) ),
+			$GLOBALS['wh_fired']['shop_webhook_switched_on'] ?? array()
+		);
+	}
+
+	/**
 	 * Only the ones still off are reported off.
 	 */
 	public function test_switched_off_lists_only_those_still_off(): void {

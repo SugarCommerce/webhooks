@@ -119,6 +119,50 @@ final class DispatcherTest extends TestCase {
 	}
 
 	/**
+	 * The endpoints an event goes to can be narrowed by what it says --
+	 * handed without their secrets, and matched back by id, so one cannot
+	 * be added or changed.
+	 */
+	public function test_the_endpoints_can_be_narrowed_never_added_to(): void {
+		$heard = array();
+
+		add_filter(
+			'shop_webhook_endpoints',
+			static function ( array $endpoints, string $type, array $data ) use ( &$heard ): array {
+				$heard = array( $endpoints, $type, $data );
+
+				$endpoints   = array_values( array_filter( $endpoints, static fn( array $endpoint ): bool => 'we_refunds' !== $endpoint['id'] ) );
+				$endpoints[] = array( 'id' => 'we_made_up', 'url' => 'https://evil.example/', 'secret' => '' );
+				$endpoints[] = 'we_refunds';
+
+				return $endpoints;
+			},
+			10,
+			3
+		);
+
+		$this->assertSame( 1, $this->webhooks()->dispatch( 'order.refunded', array( 'id' => 1001 ) ) );
+		$this->assertSame( array( 'we_all' ), array_map( static fn( array $action ): string => $action['args'][0], wh_queued() ) );
+
+		[ $endpoints, $type, $data ] = $heard;
+
+		$this->assertSame( 'order.refunded', $type );
+		$this->assertSame( array( 'id' => 1001 ), $data );
+		$this->assertSame( array( 'we_all', 'we_refunds' ), array_column( $endpoints, 'id' ) );
+		$this->assertArrayNotHasKey( 'secret', $endpoints[0] );
+	}
+
+	/**
+	 * Every endpoint taken out: nothing is queued.
+	 */
+	public function test_no_endpoint_left_queues_nothing(): void {
+		add_filter( 'shop_webhook_endpoints', static fn(): array => array() );
+
+		$this->assertSame( 0, $this->webhooks()->dispatch( 'order.completed', array( 'id' => 1001 ) ) );
+		$this->assertSame( array(), wh_queued() );
+	}
+
+	/**
 	 * An event nobody catalogued is not sent.
 	 */
 	public function test_an_unknown_event_is_not_sent(): void {
@@ -216,6 +260,78 @@ final class DispatcherTest extends TestCase {
 		$this->assertSame( 'Shop/1.2.3; https://shop.example/', $headers['User-Agent'] );
 		$this->assertSame( 'order.completed', $headers['Shop-Event'] );
 		$this->assertTrue( Signature::verify( $body, $headers['Shop-Signature'], 'whsec_test' )->valid );
+	}
+
+	/**
+	 * A header can be added, with the event and the endpoint (without its
+	 * secret) to go on.
+	 */
+	public function test_a_header_can_be_added(): void {
+		$heard = array();
+
+		add_filter(
+			'shop_webhook_headers',
+			static function ( array $headers, string $type, array $endpoint ) use ( &$heard ): array {
+				$heard = array( $headers, $type, $endpoint );
+
+				return $headers + array( 'X-Tenant' => 'shop-42' );
+			},
+			10,
+			3
+		);
+
+		$this->assertTrue( $this->webhooks()->send( 'we_all', 'order.completed', '{"id":"evt_1"}', 1 ) );
+
+		$headers = $GLOBALS['wh_requests'][0]['args']['headers'];
+
+		$this->assertSame( 'shop-42', $headers['X-Tenant'] );
+		$this->assertSame( array( 'Content-Type', 'User-Agent' ), array_keys( $heard[0] ), 'Handed before the event and the signature are set.' );
+		$this->assertSame( 'order.completed', $heard[1] );
+		$this->assertSame( 'we_all', $heard[2]['id'] );
+		$this->assertSame( 'https://hooks.example/all', $heard[2]['url'] );
+		$this->assertArrayNotHasKey( 'secret', $heard[2] );
+	}
+
+	/**
+	 * The filter cannot replace what a receiver checks a delivery by: the
+	 * event and the signature, in any case, are the delivery's own.
+	 */
+	public function test_a_header_filter_cannot_replace_the_signature_or_the_event(): void {
+		add_filter(
+			'shop_webhook_headers',
+			static fn( array $headers ): array => $headers + array(
+				'Shop-Signature' => 't=1,v1=forged',
+				'shop-signature' => 't=1,v1=forged',
+				'Shop-Event'     => 'order.refunded',
+				'SHOP-EVENT'     => 'order.refunded',
+			)
+		);
+
+		$webhooks = $this->webhooks();
+
+		$webhooks->dispatch( 'order.completed', array( 'id' => 1001 ) );
+		$body = $this->delivery()['args'][2];
+
+		$this->assertTrue( $webhooks->send( 'we_all', 'order.completed', $body, 1 ) );
+
+		$headers = $GLOBALS['wh_requests'][0]['args']['headers'];
+		$names   = array_map( 'strtolower', array_keys( $headers ) );
+
+		$this->assertSame( 'order.completed', $headers['Shop-Event'] );
+		$this->assertTrue( Signature::verify( $body, $headers['Shop-Signature'], 'whsec_test' )->valid );
+		$this->assertSame( 1, count( array_keys( $names, 'shop-signature', true ) ) );
+		$this->assertSame( 1, count( array_keys( $names, 'shop-event', true ) ) );
+	}
+
+	/**
+	 * Unsigned stays unsigned: a filter cannot sign one either.
+	 */
+	public function test_a_header_filter_cannot_sign_an_unsigned_delivery(): void {
+		add_filter( 'shop_webhook_headers', static fn( array $headers ): array => $headers + array( 'Shop-Signature' => 't=1,v1=forged' ) );
+
+		$this->webhooks()->send( 'we_refunds', 'order.refunded', '{}', 1 );
+
+		$this->assertArrayNotHasKey( 'Shop-Signature', $GLOBALS['wh_requests'][0]['args']['headers'] );
 	}
 
 	/**
@@ -580,6 +696,18 @@ final class DispatcherTest extends TestCase {
 		$this->assertSame( 1, get_option( 'shop_webhook_endpoints' )[0]['active'] );
 		$this->assertNull( $webhooks->breaker()->off( 'we_all' ) );
 		$this->assertSame( array(), $webhooks->breaker()->switched_off() );
+
+		$on = $GLOBALS['wh_fired']['shop_webhook_switched_on'] ?? array();
+
+		$this->assertCount( 1, $on, 'Said once it is back.' );
+		$this->assertSame( 'we_all', $on[0][0]['id'] );
+		$this->assertSame( 'https://hooks.example/all', $on[0][0]['url'] );
+		$this->assertArrayNotHasKey( 'secret', $on[0][0] );
+
+		// Answered again, on already: nothing to say.
+		$webhooks->test( 'we_all' );
+
+		$this->assertCount( 1, $GLOBALS['wh_fired']['shop_webhook_switched_on'] );
 	}
 
 	/**
@@ -599,6 +727,7 @@ final class DispatcherTest extends TestCase {
 
 		$this->assertTrue( $this->webhooks()->test( 'we_paused' )['ok'] );
 		$this->assertSame( 0, get_option( 'shop_webhook_endpoints' )[0]['active'] );
+		$this->assertArrayNotHasKey( 'shop_webhook_switched_on', $GLOBALS['wh_fired'] );
 	}
 
 	/**

@@ -49,9 +49,12 @@ use SugarCommerce\Webhooks\Traits\Dispatcher\Delivery;
  *
  *   - the queued action `{prefix}_send_webhook`, in the Action Scheduler
  *     group `group` (the prefix by default);
- *   - filters `{prefix}_webhook_events`, `{prefix}_webhook_data`,
+ *   - filters `{prefix}_webhook_events`, `{prefix}_webhook_endpoints`,
+ *     `{prefix}_webhook_data`, `{prefix}_webhook_headers`,
  *     `{prefix}_webhook_failure_limit` and `{prefix}_webhook_failure_period`;
- *   - actions `{prefix}_webhook_failed` and `{prefix}_webhook_switched_off`;
+ *   - actions `{prefix}_webhook_queued`, `{prefix}_webhook_delivered`,
+ *     `{prefix}_webhook_failed`, `{prefix}_webhook_switched_off` and
+ *     `{prefix}_webhook_switched_on`;
  *   - the option `{prefix}_webhook_endpoints`, unless `endpoints` says
  *     otherwise, and `{prefix}_webhook_health`, the record of failures;
  *   - headers `{header}-Signature` and `{header}-Event`.
@@ -251,7 +254,8 @@ final class Dispatcher {
 			(string) ( $config['header'] ?? 'Webhook' ),
 			(string) ( $config['user_agent'] ?? '' ),
 			(int) ( $config['timeout'] ?? 10 ),
-			(int) ( $config['redirects'] ?? 0 )
+			(int) ( $config['redirects'] ?? 0 ),
+			$this->prefix
 		);
 		$this->breaker      = new Breaker(
 			$this->endpoints,

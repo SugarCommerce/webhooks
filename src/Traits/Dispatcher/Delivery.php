@@ -41,7 +41,26 @@ trait Delivery {
 			return 0;
 		}
 
-		$endpoints = $this->endpoints->wanting( $type );
+		$wanting = $this->endpoints->wanting( $type );
+
+		/**
+		 * Filter the endpoints an event is queued for.
+		 *
+		 * The switched-on endpoints ticked for it, to narrow: send an
+		 * event to some of them only, by what it says. Handed without
+		 * their secrets; what comes back is matched by `id` to the ones
+		 * handed in, so an endpoint can be taken out, never added or
+		 * changed. Named `{prefix}_webhook_endpoints`.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param array<int, array<string, mixed>> $endpoints The endpoints: `id`, `url`, `events`.
+		 * @param string                           $type      The event type.
+		 * @param array<string, mixed>             $data      What happened, before `{prefix}_webhook_data`.
+		 */
+		$kept      = (array) apply_filters( $this->prefix . '_webhook_endpoints', array_map( static fn( array $endpoint ): array => array_diff_key( $endpoint, [ 'secret' => true ] ), $wanting ), $type, $data );
+		$kept      = array_flip( array_map( static fn( $endpoint ): string => is_array( $endpoint ) ? (string) ( $endpoint['id'] ?? '' ) : '', $kept ) );
+		$endpoints = array_values( array_filter( $wanting, static fn( array $endpoint ): bool => isset( $kept[ (string) $endpoint['id'] ] ) ) );
 
 		if ( [] === $endpoints ) {
 			return 0;
@@ -103,7 +122,7 @@ trait Delivery {
 		}
 
 		$body   = (string) $body;
-		$result = $this->sender->send( $endpoint['url'], (string) $type, $body, $endpoint['secret'] );
+		$result = $this->sender->send( $endpoint['url'], (string) $type, $body, $endpoint['secret'], $endpoint );
 
 		$attempt = (int) $attempt;
 
@@ -186,7 +205,7 @@ trait Delivery {
 
 		$message = is_callable( $this->test_message ) ? ( $this->test_message )() : $this->test_message;
 		$body    = $this->body( $this->test_event, [ 'message' => (string) $message ] );
-		$result  = $this->sender->send( $endpoint['url'], $this->test_event, $body, $endpoint['secret'] );
+		$result  = $this->sender->send( $endpoint['url'], $this->test_event, $body, $endpoint['secret'], $endpoint );
 
 		if ( $result->sent ) {
 			$this->breaker->recovered( $endpoint['id'] );

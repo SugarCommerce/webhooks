@@ -80,8 +80,8 @@ Everything an add-on or a receiver can see is built from `prefix` and
 | What | Name | Set with |
 |---|---|---|
 | Queued action, args `[ endpoint id, type, body, attempt ]` | `{prefix}_send_webhook` in Action Scheduler group `{prefix}` | `prefix`, `group` |
-| Filters | `{prefix}_webhook_events`, `{prefix}_webhook_data`, `{prefix}_webhook_failure_limit`, `{prefix}_webhook_failure_period` | `prefix` |
-| Actions | `{prefix}_webhook_queued`, `{prefix}_webhook_delivered`, `{prefix}_webhook_failed`, `{prefix}_webhook_switched_off` | `prefix` |
+| Filters | `{prefix}_webhook_events`, `{prefix}_webhook_endpoints`, `{prefix}_webhook_data`, `{prefix}_webhook_headers`, `{prefix}_webhook_failure_limit`, `{prefix}_webhook_failure_period` | `prefix` |
+| Actions | `{prefix}_webhook_queued`, `{prefix}_webhook_delivered`, `{prefix}_webhook_failed`, `{prefix}_webhook_switched_off`, `{prefix}_webhook_switched_on` | `prefix` |
 | Option, the endpoints | `{prefix}_webhook_endpoints` | `endpoints` (a name, or `read`/`write`) |
 | Option, the record of failures | `{prefix}_webhook_health` | `health_option`, or `health` (`read`/`write`) |
 | Headers | `{header}-Signature`, `{header}-Event` | `header` (`Webhook`) |
@@ -149,6 +149,27 @@ add_action( 'myshop_webhook_failed', fn( array $endpoint, string $type, int $sta
 The event's `id` in the body names it across endpoints and attempts. A test
 (`test()`) fires none of them.
 
+## Which endpoints, and the headers
+
+```php
+// Only big orders to the accounts system: endpoints come without their
+// secrets, and what is returned is matched by id -- taken out, never added.
+add_filter( 'myshop_webhook_endpoints', function ( array $endpoints, string $type, array $data ) {
+	return ( $data['total'] ?? 0 ) < 10000
+		? array_filter( $endpoints, fn( array $endpoint ) => ! str_contains( $endpoint['url'], 'accounts.example' ) )
+		: $endpoints;
+}, 10, 3 );
+
+// A header a receiver's gateway asks for.
+add_filter( 'myshop_webhook_headers', function ( array $headers, string $type, array $endpoint ) {
+	return $headers + [ 'X-Tenant' => 'shop-42' ];
+}, 10, 3 );
+```
+
+The headers filter runs before `{header}-Event` and `{header}-Signature`
+are set, and either name returned from it -- in any case -- is dropped:
+it adds headers, and never changes what a receiver checks a delivery by.
+
 ## A dead endpoint is switched off
 
 Fifteen failures in a row that span at least a day turn the endpoint's own
@@ -167,6 +188,8 @@ $result = $webhooks->test( $endpoint_id );   // a signed `ping`, now, never queu
 An answered test switches back on an endpoint that was switched off for
 failing -- never one its owner switched off. With endpoints in `read`/`write`
 callables, call `breaker()->saved( $old_rows, $new_rows )` when they are saved.
+Either way back, `{prefix}_webhook_switched_on( $endpoint )` fires (without
+the secret) for one that had been switched off for failing.
 
 The record of failures is one option, or anywhere with `read`/`write`:
 
