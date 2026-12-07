@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Webhooks;
 
 /**
- * Class EndpointHealth
- *
  * Failures in a row, per endpoint, and the moment there have been enough
  * of them to stop.
  *
@@ -197,6 +195,7 @@ final class EndpointHealth {
 	 * Every record.
 	 *
 	 * @return array<string, array<string, mixed>>
+	 * @since 1.0.0
 	 */
 	private function all(): array {
 		$all = ( $this->read )();

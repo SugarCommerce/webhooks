@@ -18,8 +18,6 @@ use SugarCommerce\Security\Hash;
 use SugarCommerce\Webhooks\Models\Verification;
 
 /**
- * Class Signature
- *
  * The Stripe-style `t=<timestamp>,v1=<hmac>` scheme, for both ends: sign
  * what you send, verify what you receive. Stripe's, because most people
  * who receive webhooks have verified one of Stripe's and already have the

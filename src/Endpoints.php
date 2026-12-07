@@ -15,8 +15,6 @@ namespace SugarCommerce\Webhooks;
 use SugarCommerce\Security\Random;
 
 /**
- * Class Endpoints
- *
  * The list a site owner keeps on a settings screen: an address, a signing
  * secret, the kinds of event it wants, and a switch. Stored wherever the
  * plugin keeps its settings -- this reads and writes through two callables,
@@ -54,6 +52,8 @@ final class Endpoints {
 	private $write;
 
 	/**
+	 * The endpoints a site sends to, read and written through callables.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param callable      $read          fn(): mixed, the stored list.
@@ -342,6 +342,7 @@ final class Endpoints {
 	 * @param mixed $events What is stored or posted.
 	 *
 	 * @return array<int, string>
+	 * @since 1.0.0
 	 */
 	private function known( $events ): array {
 		$events = array_values( array_map( 'strval', array_filter( (array) $events, 'is_scalar' ) ) );

@@ -18,8 +18,6 @@ use SugarCommerce\Network\Remote\SafeUrl;
 use SugarCommerce\Webhooks\Traits\Dispatcher\Delivery;
 
 /**
- * Class Dispatcher
- *
  * Telling a site owner's other systems what happened: an event is posted
  * as JSON to every endpoint that asked for that kind -- a mailing list, a
  * Discord bot, a spreadsheet, whatever they run.
@@ -157,6 +155,9 @@ final class Dispatcher {
 	private $test_message;
 
 	/**
+	 * Set up sending for one site: its events, its endpoints, its queue and
+	 * the breaker that switches a dead endpoint off.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param array<string, mixed> $config {
@@ -420,6 +421,7 @@ final class Dispatcher {
 	 * @param array<string, mixed> $config The configuration.
 	 *
 	 * @return Endpoints
+	 * @since 1.0.0
 	 */
 	private function make_endpoints( array $config ): Endpoints {
 		$endpoints = $config['endpoints'] ?? $this->prefix . '_webhook_endpoints';

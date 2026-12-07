@@ -17,8 +17,6 @@ use SugarCommerce\Network\Remote\SafeUrl;
 use SugarCommerce\Webhooks\Models\Attempt;
 
 /**
- * Class Sender
- *
  * One POST of a signed body to a receiver, and what came of it. The queue,
  * the retries and the endpoint's health stay with {@see Dispatcher}; this is
  * the part every sender writes the same way and gets wrong in the same
@@ -45,6 +43,9 @@ use SugarCommerce\Webhooks\Models\Attempt;
 final class Sender {
 
 	/**
+	 * A sender, with the headers, timeout and redirect rule every delivery
+	 * goes out with.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param SafeUrl $safe       The request, behind the private-network

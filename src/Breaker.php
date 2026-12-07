@@ -15,8 +15,6 @@ namespace SugarCommerce\Webhooks;
 use SugarCommerce\Dates\Clock;
 
 /**
- * Class Breaker
- *
  * The site's side of {@see EndpointHealth}: how many failures over how
  * long, what switching off does, and how an endpoint comes back. Made by
  * {@see Dispatcher::breaker()}.
@@ -64,6 +62,9 @@ final class Breaker {
 	private string|array $store;
 
 	/**
+	 * A breaker for a set of endpoints, keeping its record of failures in
+	 * an option or through callables.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param Endpoints    $endpoints Where the Active toggle is.
@@ -283,6 +284,7 @@ final class Breaker {
 	 * @param array<string, mixed> $endpoint The endpoint.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	private function switched_on( array $endpoint ): void {
 		/**
@@ -304,6 +306,7 @@ final class Breaker {
 	 * @param array<int, mixed> $rows The rows.
 	 *
 	 * @return array<string, array<string, mixed>>
+	 * @since 1.0.0
 	 */
 	private static function by_id( array $rows ): array {
 		$out = [];

@@ -16,8 +16,6 @@ use SugarCommerce\Dates\Clock;
 use SugarCommerce\Jobs\Scheduler;
 
 /**
- * Class Queued
- *
  * Finding the deliveries Action Scheduler holds that say something, and
  * rewriting what they say. Made by {@see Dispatcher::queued()}.
  *
@@ -64,6 +62,8 @@ final class Queued {
 	private const int BODY = 2;
 
 	/**
+	 * The queued deliveries of one action in one Action Scheduler group.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param string $hook  The delivery action.
@@ -116,6 +116,7 @@ final class Queued {
 	 * @param callable $change Given an event, returns it changed, or null.
 	 *
 	 * @return int How many were changed.
+	 * @since 1.0.0
 	 */
 	private function rewrite_matching( string $needle, callable $change ): int {
 		$changed = 0;
@@ -166,6 +167,7 @@ final class Queued {
 	 * @param string $text What was asked for.
 	 *
 	 * @return list<string>
+	 * @since 1.0.0
 	 */
 	public static function spellings( string $text ): array {
 		$found = [];
@@ -188,6 +190,7 @@ final class Queued {
 	 * @param callable $change What to do to the event.
 	 *
 	 * @return bool Whether it was changed or removed.
+	 * @since 1.0.0
 	 */
 	private function rewrite_one( int $id, object $action, callable $change ): bool {
 		$args  = array_values( (array) $action->get_args() );
@@ -225,6 +228,7 @@ final class Queued {
 	 * @param object $action Action Scheduler's action.
 	 *
 	 * @return int A Unix time; now when it does not say.
+	 * @since 1.0.0
 	 */
 	private static function when( object $action ): int {
 		$date = $action->get_schedule()->get_date();
@@ -236,6 +240,7 @@ final class Queued {
 	 * Whether there is a queue to look in.
 	 *
 	 * @return bool
+	 * @since 1.0.0
 	 */
 	private static function available(): bool {
 		return Scheduler::available() && function_exists( 'as_get_scheduled_actions' ) && class_exists( 'ActionScheduler' );

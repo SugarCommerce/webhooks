@@ -255,6 +255,7 @@ trait Delivery {
 	 * @param array<string, mixed> $data What happened.
 	 *
 	 * @return string
+	 * @since 1.0.0
 	 */
 	private function body( string $type, array $data ): string {
 		return (string) wp_json_encode(
@@ -278,6 +279,7 @@ trait Delivery {
 	 * @param int    $delay       Seconds to wait first.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	private function queue( string $endpoint_id, string $type, string $body, int $attempt, int $delay ): void {
 		$args = [ $endpoint_id, $type, $body, $attempt ];

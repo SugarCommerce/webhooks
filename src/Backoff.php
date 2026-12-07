@@ -15,8 +15,6 @@ namespace SugarCommerce\Webhooks;
 use SugarCommerce\Jobs\Retry;
 
 /**
- * Class Backoff
- *
  * The waits between delivery attempts, when a plain list of them is not
  * what you want. Whether a failure is worth another attempt at all is
  * {@see \SugarCommerce\Jobs\Retry}'s rule -- no answer, a 408, a 429 and
@@ -47,6 +45,9 @@ use SugarCommerce\Jobs\Retry;
 final readonly class Backoff {
 
 	/**
+	 * A retry schedule: so many attempts, waiting on a doubling curve with
+	 * jitter or on a stated list of delays.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param int   $max_attempts Total attempts including the first.
@@ -206,6 +207,7 @@ final readonly class Backoff {
 	 * @param int $attempt Attempts made so far, 1-indexed.
 	 *
 	 * @return int Seconds.
+	 * @since 1.0.0
 	 */
 	private function backoff( int $attempt ): int {
 		if ( [] !== $this->delays ) {

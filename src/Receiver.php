@@ -19,8 +19,6 @@ use SugarCommerce\Webhooks\Models\Received;
 use Throwable;
 
 /**
- * Class Receiver
- *
  * The other end: a webhook arriving at the site, from another site running
  * this library or from anything else that signs Stripe's way. Three checks
  * stand between the request and the handler, in the order that matters:
@@ -60,6 +58,9 @@ final class Receiver {
 	private string|array|Closure $secret;
 
 	/**
+	 * A receiver for one sender's webhooks, checking each signature and
+	 * handling each event once.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param string|string[]|Closure $secret    The shared secret; every one

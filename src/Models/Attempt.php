@@ -15,8 +15,6 @@ namespace SugarCommerce\Webhooks\Models;
 use SugarCommerce\Dates\Clock;
 
 /**
- * Class Attempt
- *
  * Whether it arrived, and enough to report and reschedule when it did not:
  * the receiver's status (0 when none came back), an error in words a site
  * owner can read, and how long the receiver asked to be left -- its
@@ -27,6 +25,8 @@ use SugarCommerce\Dates\Clock;
 final readonly class Attempt {
 
 	/**
+	 * What one attempt came to.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param bool     $sent        Whether the receiver accepted it (2xx).

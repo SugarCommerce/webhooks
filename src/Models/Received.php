@@ -15,8 +15,6 @@ namespace SugarCommerce\Webhooks\Models;
 use Throwable;
 
 /**
- * Class Received
- *
  * The status to answer the sender with, and enough to log. Made by
  * {@see \SugarCommerce\Webhooks\Receiver::receive()}.
  *
@@ -33,6 +31,8 @@ use Throwable;
 final readonly class Received {
 
 	/**
+	 * What one delivery came to, with the status to answer it with.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param int                       $status    The HTTP status to answer.

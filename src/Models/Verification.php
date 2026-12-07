@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Webhooks\Models;
 
 /**
- * Class Verification
- *
  * A boolean would be enough to act on, but not enough to debug -- "the
  * signature did not match" and "the signature was valid four hours ago"
  * point at completely different problems, and the second one is usually
@@ -28,6 +26,8 @@ namespace SugarCommerce\Webhooks\Models;
 final readonly class Verification {
 
 	/**
+	 * A verdict on one signature; made by passed() and failed().
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param bool   $valid     Whether the payload is authentic and fresh.

@@ -13,8 +13,6 @@ declare( strict_types=1 );
 namespace SugarCommerce\Webhooks;
 
 /**
- * Class Events
- *
  * The catalogue an endpoint picks from: `order.completed` and what the
  * settings screen calls it, and a line saying when it is sent.
  *
@@ -48,6 +46,9 @@ final class Events {
 	private $events;
 
 	/**
+	 * The catalogue of event kinds, given or worked out when first asked
+	 * for, and extended through a filter.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param callable|array $events Type => label or `label`/`description`,
